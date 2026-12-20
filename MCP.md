@@ -99,9 +99,9 @@ Renders a declarative `DiagramSpec` onto a photographed notebook sheet with phys
 
 #### Choosing media and handwriting
 
-Omit both medium options for graphite geometry and blue ballpoint text, including gate symbols and equations. Set `text_medium="pencil"` for an all-graphite drawing. To reverse the defaults, pass `geometry_medium="pen"` and `text_medium="pencil"` together.
+Omit both medium options for graphite geometry and ballpoint text, including gate symbols and equations. Set `text_medium="pencil"` for an all-graphite drawing. To reverse the defaults, pass `geometry_medium="pen"` and `text_medium="pencil"` together.
 
-The handwriting style controls letter shapes with either medium. Use `slanted_hb` for more joins and a flowing baseline, `upright_2h` for tighter upright letters, or `neat_technical` for more regular spacing. Common Latin and Ukrainian letters and digits have alternate stroke paths. Repeated letters use different forms when available. Each word also varies in slant, baseline, spacing and pen lifts. Keep `seed` fixed while comparing media.
+The handwriting style controls letter shapes with either medium. Use `slanted_hb` for more joins and a flowing baseline, `upright_2h` for detached, narrow block letters and short arrowheads, or `neat_technical` for wide drafting letters with level crossbars. Common Latin and Ukrainian letters and digits have alternate stroke paths. Repeated letters use different forms when available. Each word also varies in slant, baseline, spacing and pen lifts. Keep `seed` fixed while comparing media.
 
 Ballpoint strokes simulate a shallow groove aligned to the estimated light, a brief dip in ink flow after touchdown, thin upstrokes and pooling at tight turns. Ink builds up at crossings. The renderer uses the photographed paper texture and estimates lens softness and sensor noise from the sheet. These are visual approximations.
 
@@ -118,7 +118,7 @@ Ballpoint strokes simulate a shallow groove aligned to the estimated light, a br
 - `lighting_grad` (`list[float] | null`, optional): `[gx, gy]` directional illumination gradient across the page.
 - `geometry_medium` (`"pen" | "pencil"`, default `"pencil"`): Medium for circles, boxes, arrows, and logic gates.
 - `text_medium` (`"pen" | "pencil"`, default `"pen"`): Medium for titles, labels, and footer equations.
-- `pen_color` (`string`, default `"blue_ballpoint"`): One of `blue_ballpoint`, `navy_ballpoint`, `black_ballpoint`, `red_ballpoint`.
+- `pen_color` (`string | null`, optional) overrides the style. The default is `navy_ballpoint` for `upright_2h` and `blue_ballpoint` otherwise. Choose from `blue_ballpoint`, `navy_ballpoint`, `black_ballpoint`, `red_ballpoint`.
 - `handwriting_style` (`string`, default `"slanted_hb"`): One of `slanted_hb`, `upright_2h`, `neat_technical`.
 - `pencil_preset` (`string | null`, optional): Override graphite grade (`hb_graphite`, `2h_graphite`, `2b_graphite`).
 - `seed` (`int`, default `42`): Deterministic seed for organic hand tremor, ink micro-skips, and jitter.

@@ -54,3 +54,37 @@ def test_default_medium_channels_and_layout(paper):
     assert eng.groove_layer.any() and eng.pen_layer.any()
     assert np.array_equal(eng.pencil_layer, graphite)
     assert eng.check_overlap()["zero_overlap"]
+
+
+def test_profiles_change_structure_proportion_and_frequency(paper):
+    flowing, block, drafting = (
+        SketchEngine(paper, handwriting_style=style, seed=361)
+        for style in ("slanted_hb", "upright_2h", "neat_technical")
+    )
+    assert block.pen.name == "navy_ballpoint"
+    assert flowing.pen.name == drafting.pen.name == "blue_ballpoint"
+    assert block.pen.tip_radius > 1.25 * flowing.pen.tip_radius
+    assert SketchEngine(paper, "red_ballpoint", "upright_2h").pen.name == "red_ballpoint"
+
+    # Rotation or shear cannot change a path's stroke and control-point counts.
+    def topology(engine, char):
+        return tuple(tuple(map(len, path)) for path in engine.glyphs[char][1])
+
+    for char in "тпвгQRM2oa":
+        assert topology(flowing, char) != topology(block, char), char
+    assert topology(drafting, "A") != topology(flowing, "A")
+    sample = "Q2 (R2)  AB  01234"
+    assert block.measure_text(sample) < .85 * flowing.measure_text(sample)
+    assert drafting.measure_text(sample) > flowing.measure_text(sample)
+
+    def frequency(engine, char, target):
+        count = 0
+        for _ in range(200):
+            engine._choose_form(" ")
+            count += engine._choose_form(char) == target
+        return count / 200
+
+    for char in "тпQR2":
+        shape = flowing.glyphs[char]
+        assert frequency(flowing, char, shape) > .7
+        assert frequency(block, char, shape) < .25

@@ -52,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ren.add_argument("--lighting-grad", default=None, help="Directional lighting gradient 'gx,gy'.")
     p_ren.add_argument("--geometry-medium", choices=["pen", "pencil"], default="pencil")
     p_ren.add_argument("--text-medium", choices=["pen", "pencil"], default="pen")
-    p_ren.add_argument("--pen-color", choices=list(PEN_PRESETS.keys()), default="blue_ballpoint")
+    p_ren.add_argument("--pen-color", choices=list(PEN_PRESETS.keys()), help="Override the writing style’s ballpoint")
     p_ren.add_argument("--style", choices=list(HANDWRITING_PRESETS.keys()), default="slanted_hb")
     p_ren.add_argument("--pencil", choices=list(PENCIL_PRESETS.keys()), default=None)
     p_ren.add_argument("--seed", type=int, default=42)

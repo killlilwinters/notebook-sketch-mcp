@@ -149,7 +149,7 @@ def render_diagram(
     transform: PhotoTransform | None = None,
     geometry_medium: Literal["pen", "pencil"] = "pencil",
     text_medium: Literal["pen", "pencil"] = "pen",
-    pen_preset: str = "blue_ballpoint",
+    pen_preset: str | None = None,
     handwriting_style: str = "slanted_hb",
     pencil_preset: str | None = None,
     seed: int = 42,
@@ -545,7 +545,7 @@ def render_diagram(
         overlap=overlap,
         geometry_medium=geometry_medium,
         text_medium=text_medium,
-        pen_preset=pen_preset,
+        pen_preset=eng.pen.name,
         handwriting_style=handwriting_style,
         seed=seed,
     )

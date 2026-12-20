@@ -41,6 +41,16 @@ class HandwritingPreset:
     stroke_force: float
     preferred_form: float = 0.70
     join_probability: float = 0.0
+    pen_preset: str = "blue_ballpoint"
+    aspect: float = 1.0
+    lowercase_scale: float = 1.0
+    gap_jitter: float = 0.2
+    downstroke: float = 0.12
+    circle_stretch: float = 1.0
+    circle_roughness: float = 1.0
+    sketch_pressure: float = 1.0
+    arrow_scale: float = 1.0
+    arrow_spread_deg: float = 0.0
 
 
 PEN_PRESETS: dict[str, PenPreset] = {
@@ -51,7 +61,7 @@ PEN_PRESETS: dict[str, PenPreset] = {
         density_scale=0.72,
         glare_rgb=(0.65, 0.72, 0.95),
         glare_amount=0.055,
-        tip_radius=1.72,
+        tip_radius=1.54,
         groove_dark=0.044,
         groove_light=0.032,
         groove_ao=0.016,
@@ -59,11 +69,11 @@ PEN_PRESETS: dict[str, PenPreset] = {
     "navy_ballpoint": PenPreset(
         name="navy_ballpoint",
         description="Deep muted navy-indigo ballpoint pen suited for dim ambient lighting.",
-        absorb_rgb=(2.85, 2.35, 1.18),
-        density_scale=0.68,
+        absorb_rgb=(2.98, 2.53, 1.48),
+        density_scale=0.77,
         glare_rgb=(0.75, 0.80, 0.95),
         glare_amount=0.080,
-        tip_radius=1.64,
+        tip_radius=2.09,
         groove_dark=0.038,
         groove_light=0.026,
         groove_ao=0.014,
@@ -129,37 +139,56 @@ HANDWRITING_PRESETS: dict[str, HandwritingPreset] = {
         name="slanted_hb",
         description="Right-slanted handwriting with occasional joins. Uses HB for pencil strokes.",
         glyph_variant="slanted",
-        slant_range=(0.14, 0.225),
-        spacing=0.132,
+        slant_range=(0.213, 0.287),
+        spacing=0.161,
         pencil_preset="hb_graphite",
-        baseline_wave=0.060,
-        preferred_form=0.56,
-        join_probability=0.26,
+        baseline_wave=0.077,
+        preferred_form=0.81,
+        join_probability=0.48,
+        aspect=1.05,
+        lowercase_scale=0.96,
+        gap_jitter=0.29,
+        circle_stretch=1.065,
+        circle_roughness=0.80,
+        arrow_scale=1.12,
+        arrow_spread_deg=7.0,
         jitter_scale=1.0,
         stroke_force=1.18,
     ),
     "upright_2h": HandwritingPreset(
         name="upright_2h",
-        description="Compact upright printing with few joins. Uses 2H for pencil strokes.",
+        description="Narrow, detached block printing with angular shoulders. Uses 2H for pencil strokes.",
         glyph_variant="upright",
-        slant_range=(-0.042, 0.025),
-        spacing=0.126,
+        slant_range=(-0.052, 0.035),
+        spacing=0.122,
         pencil_preset="2h_graphite",
-        baseline_wave=0.047,
-        preferred_form=0.68,
-        join_probability=0.06,
+        baseline_wave=0.056,
+        preferred_form=0.87,
+        pen_preset="navy_ballpoint",
+        aspect=0.825,
+        lowercase_scale=0.90,
+        gap_jitter=0.40,
+        downstroke=0.27,
+        circle_roughness=1.32,
+        sketch_pressure=1.23,
+        arrow_scale=0.84,
+        arrow_spread_deg=-4.0,
         jitter_scale=1.08,
-        stroke_force=1.16,
+        stroke_force=1.26,
     ),
     "neat_technical": HandwritingPreset(
         name="neat_technical",
         description="Tidy drafting-style technical lettering with mild forward slant and steady baseline.",
-        glyph_variant="upright",
-        slant_range=(0.025, 0.075),
+        glyph_variant="technical",
+        slant_range=(0.078, 0.097),
+        aspect=1.10,
+        gap_jitter=0.09,
+        preferred_form=0.94,
+        circle_roughness=0.43,
         spacing=0.142,
         pencil_preset="hb_graphite",
         baseline_wave=0.010,
-        jitter_scale=0.48,
+        jitter_scale=0.29,
         stroke_force=1.20,
     ),
 }

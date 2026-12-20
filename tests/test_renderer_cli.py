@@ -71,13 +71,13 @@ def test_cli_render_coffee_fsm_zero_overlap(tmp_path: Path, capsys):
         "--tilt=-0.030,0.020",
         "--contrast=1.16",
         "--brightness=0.075",
-        "--pen-color", "navy_ballpoint",
         "--style", "upright_2h",
         "--seed", "202622",
     ])
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert out.exists()
+    assert payload["pen_preset"] == "navy_ballpoint"
     assert payload["geometry_medium"] == "pencil"
     assert payload["text_medium"] == "pen"
     assert payload["overlap"]["zero_overlap"] is True

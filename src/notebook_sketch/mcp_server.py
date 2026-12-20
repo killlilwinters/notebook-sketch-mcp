@@ -67,7 +67,7 @@ def render_diagram(
     lighting_grad: list[float] | None = None,
     geometry_medium: Literal["pen", "pencil"] = "pencil",
     text_medium: Literal["pen", "pencil"] = "pen",
-    pen_color: str = "blue_ballpoint",
+    pen_color: str | None = None,
     handwriting_style: str = "slanted_hb",
     pencil_preset: str | None = None,
     seed: int = 42,
@@ -88,7 +88,7 @@ def render_diagram(
         lighting_grad: Optional [gx, gy] gentle directional illumination falloff.
         geometry_medium: Medium for circles, boxes, arrows, and logic gates ('pen' or 'pencil').
         text_medium: Medium for title, labels, and footer equations ('pencil' or 'pen').
-        pen_color: Ballpoint ink preset ('blue_ballpoint', 'navy_ballpoint', 'black_ballpoint', 'red_ballpoint').
+        pen_color: Optional override for the handwriting style’s ink ('blue_ballpoint', 'navy_ballpoint', 'black_ballpoint', 'red_ballpoint').
         handwriting_style: Handwriting preset ('slanted_hb', 'upright_2h', 'neat_technical').
         pencil_preset: Optional override for graphite grade ('hb_graphite', '2h_graphite', '2b_graphite').
         seed: Random seed controlling organic hand wobble, ink flow, and micro-skips.

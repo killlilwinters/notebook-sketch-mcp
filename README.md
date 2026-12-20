@@ -18,9 +18,9 @@ The CLI and MCP server draw **geometry in pencil** and write **text in blue ball
 
 ### 2. Native-resolution detail
 
-Compare the two n’s in `connect()`. Each follows a different stroke path. The crop also shows how the pen darkens at turns and how the paper grain breaks up the graphite around the circle.
+The crop shows the slanted pen strokes in `Idle / Reset`, the soft graphite grain around the oval and two wide arrowheads. Compare the shape of the R with the one in `RINSE` below.
 
-![Native crop of the CLOSED state and connect transition showing handwriting and graphite texture](docs/assets/example_closeup.png)
+![Native crop showing slanted lettering inside a graphite oval with open arrowheads](docs/assets/example_closeup.png)
 
 ### 3. Coffee dispenser · upright navy lettering in low light
 
@@ -32,6 +32,18 @@ The [coffee dispenser](examples/specs/coffee_dispenser_fsm.json) uses the [dim s
 Rendered in pure graphite pencil (`geometry_medium="pencil"`, `text_medium="pencil"`, `upright_2h`) on [`examples/papers/grid_dim.jpg`](examples/papers/grid_dim.jpg) using [`examples/specs/iec_logic_circuit.json`](examples/specs/iec_logic_circuit.json) (`coordinate_mode: "grid"`, `F(ALARM) = xȳz̄w ∨ x̄yzw̄`, `+1.5°` tilt, `zero_overlap: true`):
 
 ![All-pencil IEC combinational logic circuit with NOT inversion bubbles, 8 grid-snapped vertical bus rails, junction dots, and Unicode Boolean overbars](docs/assets/example_logic_circuit.jpg)
+
+---
+
+## Choosing a handwriting style
+
+| CLI `--style` | Lettering | Graph shapes | Default ink |
+| --- | --- | --- | --- |
+| `slanted_hb` | Round loops, occasional joins, 12–16° right slant | Tilted ovals and open arrowheads | Fine blue |
+| `upright_2h` | Narrow block print, separate strokes, near-vertical stems | Heavier circles and short arrowheads | Broader navy |
+| `neat_technical` | Wide letters, level crossbars, steady baseline, 5° slant | More regular circles | Fine blue |
+
+Use `--pen-color` to override the ink while keeping the same handwriting. Explicit text widths (`fit`) stretch or compress lettering to the requested width. Omit them when comparing natural proportions.
 
 ---
 

@@ -51,7 +51,7 @@ class SketchEngine:
     def __init__(
         self,
         calibration: PaperCalibration,
-        pen_preset: str | PenPreset = "blue_ballpoint",
+        pen_preset: str | PenPreset | None = None,
         handwriting_style: str | HandwritingPreset = "slanted_hb",
         pencil_preset: str | PencilPreset | None = None,
         seed: int = 42,
@@ -63,13 +63,15 @@ class SketchEngine:
         self.px_scale = max(0.35, self.cell_px / 90.0)
         self.rng = np.random.default_rng(seed)
 
-        self.pen: PenPreset = (
-            pen_preset if isinstance(pen_preset, PenPreset) else PEN_PRESETS[pen_preset]
-        )
         self.hw: HandwritingPreset = (
             handwriting_style
             if isinstance(handwriting_style, HandwritingPreset)
             else HANDWRITING_PRESETS[handwriting_style]
+        )
+        if pen_preset is None:
+            pen_preset = self.hw.pen_preset
+        self.pen: PenPreset = (
+            pen_preset if isinstance(pen_preset, PenPreset) else PEN_PRESETS[pen_preset]
         )
         p_name = pencil_preset if pencil_preset is not None else self.hw.pencil_preset
         self.pencil: PencilPreset = (
@@ -187,7 +189,7 @@ class SketchEngine:
             0.62,
             1.40,
         )
-        mech_press *= 1 + .12 * down + .24 * turn
+        mech_press *= 1 + self.hw.downstroke * down + .24 * turn
         if semantic == "text":
             mech_press *= 1 - .28 * np.exp(-d_end / (4.0 * self.px_scale))
         # Mechanical paper indentation groove
@@ -367,8 +369,14 @@ class SketchEngine:
     ):
         """Draw organic freehand circle with natural 4-10mm loop closure; returns boundary_at(angle) fn."""
         rng = self.rng
-        ecc = rng.uniform(0.948, 1.055)
-        tilt = rng.uniform(0.0, np.pi)
+        # Keep logic inversion bubbles circular. Larger loops show wrist habits.
+        sketch = r >= 0.6
+        roughness = self.hw.circle_roughness if sketch else 0.48
+        stretch = self.hw.circle_stretch if sketch else 1.0
+        ecc = stretch + rng.uniform(-.027, .027) * roughness
+        tilt = rng.uniform(-.48, -.14) if stretch > 1 else rng.uniform(0, np.pi)
+        if sketch:
+            force *= self.hw.sketch_pressure
         h2_a, h2_p = rng.uniform(0.015, 0.030), rng.uniform(0.0, 2 * np.pi)
         h3_a, h3_p = rng.uniform(0.011, 0.025), rng.uniform(0.0, 2 * np.pi)
         h4_a, h4_p = rng.uniform(0.006, 0.014), rng.uniform(0.0, 2 * np.pi)
@@ -377,10 +385,10 @@ class SketchEngine:
         def eval_pt(th: np.ndarray) -> np.ndarray:
             rr = r * (
                 1.0
-                + h2_a * np.cos(2 * th + h2_p)
-                + h3_a * np.cos(3 * th + h3_p)
-                + h4_a * np.cos(4 * th + h4_p)
-                + h5_a * np.cos(5 * th + h5_p)
+                + roughness * h2_a * np.cos(2 * th + h2_p)
+                + roughness * h3_a * np.cos(3 * th + h3_p)
+                + roughness * h4_a * np.cos(4 * th + h4_p)
+                + roughness * h5_a * np.cos(5 * th + h5_p)
             )
             lx = rr * np.cos(th) * ecc
             ly = rr * np.sin(th) / ecc
@@ -523,6 +531,7 @@ class SketchEngine:
         start = a + t_dir * rng.uniform(-0.04, 0.06) + n_dir * rng.normal(0, 0.022)
         end = b - t_dir * rng.uniform(0.01, 0.06) + n_dir * rng.normal(0, 0.022)
         t = np.linspace(0.0, 1.0, max(28, int(dist * 12)))
+        force *= self.hw.sketch_pressure
         actual_bow = bow + rng.normal(0, 0.052) * min(dist, 9.0) / 7.5
         s_wave = rng.normal(0, 0.022) * min(dist, 9.0) / 7.5
         lat = 4.0 * t * (1.0 - t) * actual_bow + np.sin(2.0 * np.pi * t) * s_wave
@@ -535,6 +544,8 @@ class SketchEngine:
             tip_n = np.array([-tip_dir[1], tip_dir[0]])
             tip = pts[-1]
 
+            head_angle_deg += self.hw.arrow_spread_deg
+            head_len *= self.hw.arrow_scale
             ang1 = np.deg2rad(head_angle_deg + rng.uniform(-3.8, 4.2))
             ang2 = np.deg2rad(head_angle_deg + rng.uniform(-3.8, 4.2))
             l1 = head_len * rng.uniform(0.88, 1.14)
@@ -593,7 +604,7 @@ class SketchEngine:
 
     def measure_text(self, txt: str, height: float = 0.70) -> float:
         clean_txt, _ = parse_overbars(txt)
-        unit = height * 0.94
+        unit = height * 0.94 * self.hw.aspect
         widths = [self.glyphs.get(c, FALLBACK_GLYPH)[0] for c in clean_txt]
         return unit * (sum(widths) + self.hw.spacing * max(0, len(clean_txt) - 1))
 
@@ -631,10 +642,10 @@ class SketchEngine:
                 v[-1] += rng.uniform(-.055, .055) * amplitude * (v[-1] - v[-3]) / max(
                     .001, np.linalg.norm(v[-1] - v[-3])
                 )
-            elif ch.isalpha() and np.ptp(t) > .34:
-                if rng.random() < .18 * amplitude and t[0] < .6:
+            elif self.hw.join_probability and ch.isalpha() and np.ptp(t) > .34:
+                if rng.random() < .27 * amplitude and t[0] < .6:
                     v = np.vstack([v[0] + [-.045, .047], v[0] + [-.02, .006], v])
-                if rng.random() < .30 * amplitude and .88 < t[-1] < 1.1:
+                if rng.random() < .39 * amplitude and .88 < t[-1] < 1.1:
                     v = np.vstack([v, v[-1] + [.025, .009], v[-1] + [.081, -.043]])
             yield v
 
@@ -663,12 +674,17 @@ class SketchEngine:
         # Normalize *after* varying advances. Measurement, anchoring and fit
         # then agree even when a wide alternate replaces a narrow glyph.
         n = len(clean)
-        widths = np.array([w for w, _ in forms]) * (1 + amp * rng.uniform(-.13, .13, n))
+        widths = np.array([w for w, _ in forms]) * (1 + amp * rng.uniform(-.15, .15, n))
         cluster = np.cos(np.arange(n) * 2.35 + rng.uniform(0, 6.28))
-        gaps = hw.spacing * (1 + amp * (.22 * cluster + rng.uniform(-.19, .19, n)))
+        gaps = hw.spacing * (1 + amp * (.22 * cluster + rng.uniform(-hw.gap_jitter, hw.gap_jitter, n)))
         for i, ch in enumerate(clean[1:]):
             if ch.isupper() or not ch.isalnum():
                 gaps[i] += .045
+            if not hw.join_probability:
+                # Leave air between detached stems, especially narrow digits.
+                gaps[i] = max(gaps[i], .13)
+                if clean[i] in "(→" or (clean[i].isdigit() and ch.isdigit()):
+                    gaps[i] += .115
             if clean[i] in "¬Q" or (ch.isdigit() and clean[i].isupper()):
                 gaps[i] += .14
         gaps[-1] = 0
@@ -685,6 +701,7 @@ class SketchEngine:
 
         slant = rng.uniform(*hw.slant_range)
         phase = rng.uniform(0, 2 * np.pi)
+        drift_phase = rng.uniform(0, 2 * np.pi)
         previous = None
         for i, (ch, (w, parts)) in enumerate(zip(clean, forms)):
             if i == 0 or clean[i-1].isspace():
@@ -692,9 +709,12 @@ class SketchEngine:
             phase += rate
             wave = np.sin(phase)
             sx = unit * widths[i] / w
-            sy = height * (1 + amp * (.032 * wave + rng.uniform(-.077, .077)))
-            baseline = height * (hw.baseline_wave * wave + amp * rng.uniform(-.055, .055))
-            shear = slant + amp * (.042 * np.cos(phase) + rng.uniform(-.086, .086))
+            sy = height * (1 + amp * (.032 * wave + rng.uniform(-.093, .093)))
+            if ch.islower():
+                sy *= hw.lowercase_scale
+            drift = .55 * np.sin(drift_phase + i * .28)
+            baseline = height * (hw.baseline_wave * (wave + drift) + amp * rng.uniform(-.052, .052))
+            shear = slant + amp * (.042 * np.cos(phase) + rng.uniform(-.096, .096))
             tilt = rng.normal(0, .044 * amp)
             paths = []
             for v in self._letter_paths(ch, parts, amp):
@@ -703,7 +723,7 @@ class SketchEngine:
                 paths.append(np.column_stack([px, py]))
             if paths:
                 ink = np.vstack(paths)
-                if (previous is not None and ch.islower() and clean[i-1].islower()
+                if (hw.join_probability and previous is not None and ch.islower() and clean[i-1].islower()
                         and rng.random() < hw.join_probability):
                     # Join only neighboring lower bowls with a light return stroke.
                     start = previous[np.argmax(previous[:, 0] + .38 * previous[:, 1])]
