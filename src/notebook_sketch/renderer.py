@@ -182,9 +182,12 @@ def render_diagram(
     bot_pad = (0.95 * len(footer_lines) + 0.55) if footer_lines else 0.35
     diag_box = (gx0 + 0.35, gx1 - 0.35, gy0 + top_pad, gy1 - bot_pad)
 
+    grid_ox = float(np.ceil(gx0))
+    grid_oy = float(np.ceil(gy0))
+
     def map_xy(x: float, y: float) -> np.ndarray:
         if spec.coordinate_mode == "grid":
-            return np.array([x, y], dtype=np.float64)
+            return np.array([grid_ox + x, grid_oy + y], dtype=np.float64)
         bx0, bx1, by0, by1 = diag_box
         return np.array([bx0 + x * (bx1 - bx0), by0 + y * (by1 - by0)], dtype=np.float64)
 
@@ -503,6 +506,7 @@ def render_diagram(
                 align=pr.align,
                 angle_deg=pr.angle_deg,
                 medium=t_med,
+                overbars=tuple(pr.overbars) if pr.overbars else (),
             )
         elif pr.kind == "eraser_smudge" and pr.points and len(pr.points) >= 2:
             eng.add_eraser_smudge(map_xy(*pr.points[0]), map_xy(*pr.points[1]))

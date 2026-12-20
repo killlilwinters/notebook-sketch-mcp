@@ -156,8 +156,15 @@ Returns the exact Pydantic JSON schema for `DiagramSpec` along with a minimal wo
 2. **Inspect the target photo**: call `inspect_paper(image_path=...)` to check `calibration_mode`, `usable_grid_bounds`, and `optics.is_dim_photo`.
    - For dim photos (`is_dim_photo: true`), `navy_ballpoint` + `upright_2h` (or mild `+0.05..0.08` brightness lift) blends especially naturally.
    - When rendering multiple diagrams onto the same blank sheet, vary `angle_deg` (e.g. `+2.4` vs `-2.6`), `perspective_tilt`, `crop`, `contrast`, `white_balance`, and `seed` so each output looks like a freshly photographed sheet.
-3. **Render with normalized coordinates**: keep `coordinate_mode: "normalized"` (`x, y` in `[0, 1]`) so the diagram adapts cleanly to any photo resolution or grid density.
-4. **Check `overlap.zero_overlap`**:
+3. **Choose coordinate mode & media:**
+   - Use `coordinate_mode: "normalized"` (`x, y` in `[0, 1]`) for state-transition graphs and flowcharts so the layout adapts automatically to any photo resolution or grid density.
+   - Use `coordinate_mode: "grid"` for **IEC/GOST digital logic schematics** — `(0, 0)` snaps automatically to the top-left interior grid intersection of `usable_grid_bounds`, aligning vertical bus rails (`line`/`polyline`), solder junction `dot`s, and rectangular `logic_gates` (`NOT`, `AND`, `OR`, `XOR`, `NAND`, `NOR`) directly onto real photographed notebook grid lines.
+   - For classic all-pencil engineering schematics, set both `geometry_medium: "pencil"` and `text_medium: "pencil"`.
+4. **Boolean negation overbars:**
+   - Any text field (`title`, `footer`, node/edge labels, or `primitives` with `kind: "text"`) automatically parses inline Unicode combining overlines (`\u0304` COMBINING MACRON, `\u0305` COMBINING OVERLINE, or precomposed macrons like `ā`) — e.g. `"xy\u0304z\u0304w"` renders as `xȳz̄w` with hand-drawn negation bars above `y` and `z`.
+   - On `PrimitiveSpec(kind="text")`, you can also pass explicit 0-based character indices via `"overbars": [1, 2]` (merged with any inline combining marks).
+   - See [`examples/specs/iec_logic_circuit.json`](examples/specs/iec_logic_circuit.json) for a complete 4-input all-pencil IEC logic circuit reference.
+5. **Check `overlap.zero_overlap`**:
    - If `overlap.zero_overlap` is `true`, the diagram has strictly zero touching pixels and zero margin encroachments between geometry and text.
-   - If `overlap.zero_overlap` is `false`, inspect the rendered image and adjust `radius`, `label_offset`, `label_along`, or `label_side`, then re-render until `zero_overlap` is `true`.
-5. **Visually inspect the final PNG/JPEG** before presenting or embedding it in a document.
+   - If `overlap.zero_overlap` is `false`, inspect the rendered image and adjust `radius`, `label_offset`, `label_along`, or `label_side` (or text baseline offsets in grid mode), then re-render until `zero_overlap` is `true`.
+6. **Visually inspect the final PNG/JPEG** before presenting or embedding it in a document.

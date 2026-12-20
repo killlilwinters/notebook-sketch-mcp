@@ -67,6 +67,10 @@ class PrimitiveSpec(BaseModel):
     align: Literal["left", "center", "right"] = Field("left", description="Text alignment.")
     angle_deg: float = Field(0.0, description="Text rotation angle in degrees.")
     fit: float | None = Field(None, description="Optional max text width in grid cells.")
+    overbars: list[int] | None = Field(
+        None,
+        description="Optional 0-based character indices to draw Boolean negation bars above (merged with inline Unicode \\u0304/\\u0305 combining overlines).",
+    )
     medium: Literal["auto", "pen", "pencil"] = Field("auto", description="Override medium for this primitive.")
 
 

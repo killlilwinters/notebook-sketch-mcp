@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import unicodedata
 
 import cv2
 import numpy as np
@@ -19,6 +20,30 @@ from notebook_sketch.presets import (
     PenPreset,
     PencilPreset,
 )
+
+
+_COMBINING_OVERLINES = {"\u0304", "\u0305"}
+_LOWER_XHEIGHT = set("acegmnopqrsuvwxyzавгежзиклмнопрстуфхцчшщьюя")
+
+
+def parse_overbars(txt: str, extra_overbars: tuple[int, ...] = ()) -> tuple[str, set[int]]:
+    """Parse inline Unicode combining overlines (\\u0304, \\u0305) and precomposed macrons without altering Cyrillic."""
+    base_chars: list[str] = []
+    bars: set[int] = set(extra_overbars)
+    for ch in txt:
+        if ch in _COMBINING_OVERLINES:
+            if base_chars:
+                bars.add(len(base_chars) - 1)
+            continue
+        decomp = unicodedata.normalize("NFD", ch)
+        if len(decomp) > 1 and any(c in _COMBINING_OVERLINES for c in decomp[1:]):
+            stripped = "".join(c for c in decomp if c not in _COMBINING_OVERLINES)
+            base_ch = unicodedata.normalize("NFC", stripped)
+            bars.add(len(base_chars))
+            base_chars.append(base_ch)
+        else:
+            base_chars.append(ch)
+    return "".join(base_chars), bars
 
 
 class SketchEngine:
@@ -349,9 +374,11 @@ class SketchEngine:
         th = np.linspace(t0, t0 + direction * (2 * np.pi + overlap), 220)
         pts = eval_pt(th)
         u = np.linspace(0.0, 1.0, len(th))
-        closure_shift = np.array([rng.normal(0, 0.068), rng.normal(0, 0.068)])
+        shift_std = min(0.068, max(0.004, r * 0.025))
+        closure_shift = np.array([rng.normal(0, shift_std), rng.normal(0, shift_std)])
         pts = pts + (u**2.2)[:, None] * closure_shift[None, :]
-        self._draw_stroke(pts, medium=medium, force=force, width=width, wobble_scale=0.95, semantic="geom")
+        wob = 0.95 if r >= 0.6 else 0.35
+        self._draw_stroke(pts, medium=medium, force=force, width=width, wobble_scale=wob, semantic="geom")
 
         def boundary_at(alpha: float) -> np.ndarray:
             ths = np.linspace(0.0, 2.0 * np.pi, 720, endpoint=False)
@@ -442,14 +469,16 @@ class SketchEngine:
         t_dir = vec / dist
         n_dir = np.array([-t_dir[1], t_dir[0]])
 
-        start = a - t_dir * rng.uniform(-0.03, over) + n_dir * rng.normal(0, 0.020)
-        end = b + t_dir * rng.uniform(-0.03, over) + n_dir * rng.normal(0, 0.020)
+        start = a - t_dir * rng.uniform(-0.02, over) + n_dir * rng.normal(0, 0.014 if medium == "pencil" else 0.020)
+        end = b + t_dir * rng.uniform(-0.02, over) + n_dir * rng.normal(0, 0.014 if medium == "pencil" else 0.020)
         t = np.linspace(0.0, 1.0, max(26, int(dist * 12)))
-        actual_bow = bow + rng.normal(0, 0.05) * min(dist, 9.0) / 7.5
-        s_wave = rng.normal(0, 0.022) * min(dist, 9.0) / 7.5
+        bow_std = 0.012 if medium == "pencil" else 0.050
+        wave_std = 0.008 if medium == "pencil" else 0.022
+        actual_bow = bow + rng.normal(0, bow_std) * min(dist, 9.0) / 7.5
+        s_wave = rng.normal(0, wave_std) * min(dist, 9.0) / 7.5
         lat = 4.0 * t * (1.0 - t) * actual_bow + np.sin(2.0 * np.pi * t) * s_wave
         pts = (1.0 - t)[:, None] * start + t[:, None] * end + lat[:, None] * n_dir
-        self._draw_stroke(pts, medium=medium, force=force, width=width, wobble_scale=0.90, semantic="geom")
+        self._draw_stroke(pts, medium=medium, force=force, width=width, wobble_scale=0.65 if medium == "pencil" else 0.90, semantic="geom")
         return pts
 
     def draw_arrow(
@@ -509,10 +538,13 @@ class SketchEngine:
         return pts
 
     def draw_dot(self, x: float, y: float, medium: str = "pen", radius: float = 0.12) -> None:
-        th = np.linspace(self.rng.uniform(-1.0, 1.0), np.pi * 6.0, 80)
+        th = np.linspace(self.rng.uniform(-1.0, 1.0), np.pi * 6.5, 90)
         r = np.linspace(0.015, radius, len(th)) * (1.0 + 0.045 * self._noise1(len(th), 6.0))
-        pts = np.column_stack((x + r * np.cos(th), y + 1.04 * r * np.sin(th)))
-        self._draw_stroke(pts, medium=medium, force=1.25, width=0.80, wobble_scale=0.25, semantic="geom")
+        pts = np.column_stack((x + r * np.cos(th), y + 1.05 * r * np.sin(th)))
+        if medium == "pencil":
+            self.pencil_stroke(pts, force=1.42, width=0.72, manual=False, semantic="geom")
+        else:
+            self._draw_stroke(pts, medium=medium, force=1.25, width=0.80, wobble_scale=0.25, semantic="geom")
 
     def draw_logic_gate(
         self,
@@ -529,20 +561,22 @@ class SketchEngine:
         sym_map = {"AND": "&", "NAND": "&", "OR": "1", "NOR": "1", "NOT": "1", "XOR": "=1"}
         symbol = sym_map.get(gtype, gtype)
         self.draw_rect(cx, cy, w, h, medium=geom_medium, rounded=False, force=1.06, width=1.02)
-        t_size = min(1.05, h * 0.42)
-        self.draw_text(symbol, cx, cy + t_size * 0.36, height=t_size, align="center", medium=text_medium)
+        t_size = min(1.06, h * 0.42) if h > 2.0 else min(0.82, h * 0.54)
+        y_sym = (cy - h / 2.0 + t_size + 0.34) if h > 2.0 else (cy + t_size * 0.40)
+        self.draw_text(symbol, cx, y_sym, height=t_size, align="center", medium=text_medium, force=1.30)
         if gtype in ("NOT", "NAND", "NOR"):
-            bx = cx + w / 2.0 + 0.21
-            self.draw_circle(bx, cy, 0.20, medium=geom_medium, force=1.05, width=0.95)
+            bx = cx + w / 2.0 + 0.20
+            self.draw_circle(bx, cy, 0.19, medium=geom_medium, force=1.08, width=0.95)
 
     # =========================================================================
     # HANDWRITTEN TEXT (Supports 'pencil' or 'pen', rotation, fit, overbars)
     # =========================================================================
 
     def measure_text(self, txt: str, height: float = 0.70) -> float:
+        clean_txt, _ = parse_overbars(txt)
         unit = height * 0.94
-        widths = [self.glyphs.get(c, FALLBACK_GLYPH)[0] for c in txt]
-        return unit * (sum(widths) + self.hw.spacing * max(0, len(txt) - 1))
+        widths = [self.glyphs.get(c, FALLBACK_GLYPH)[0] for c in clean_txt]
+        return unit * (sum(widths) + self.hw.spacing * max(0, len(clean_txt) - 1))
 
     def draw_text(
         self,
@@ -558,7 +592,8 @@ class SketchEngine:
         width: float = 0.95,
         overbars: tuple[int, ...] = (),
     ) -> float:
-        if not txt:
+        clean_txt, bar_set = parse_overbars(txt, tuple(overbars))
+        if not clean_txt:
             return 0.0
         rng = self.rng
         slant = rng.uniform(*self.hw.slant_range)
@@ -567,10 +602,10 @@ class SketchEngine:
         f_val = self.hw.stroke_force if force is None else force
 
         widths = np.array(
-            [self.glyphs.get(c, FALLBACK_GLYPH)[0] * rng.uniform(0.94, 1.05) for c in txt],
+            [self.glyphs.get(c, FALLBACK_GLYPH)[0] * rng.uniform(0.94, 1.05) for c in clean_txt],
             dtype=np.float64,
         )
-        amount = float(widths.sum() + spacing * max(0, len(txt) - 1))
+        amount = float(widths.sum() + spacing * max(0, len(clean_txt) - 1))
         unit = (fit / amount) if fit else (height * 0.94)
         total_w = unit * amount
 
@@ -585,7 +620,7 @@ class SketchEngine:
         rad = np.deg2rad(angle_deg)
         ca, sa = np.cos(rad), np.sin(rad)
 
-        for i, ch in enumerate(txt):
+        for i, ch in enumerate(clean_txt):
             w_g, parts = self.glyphs.get(ch, FALLBACK_GLYPH)
             sx = widths[i] * unit / max(w_g, 1e-4)
             sy = height * rng.uniform(0.945, 1.045)
@@ -605,14 +640,18 @@ class SketchEngine:
                 else:
                     self.pen_stroke(gpts, force=f_val * 0.85, width=width * 0.86, wobble_scale=0.55, pool_start=False, pool_end=False, allow_skips=False, semantic="text")
 
-            if i in overbars:
-                my = dy_local - sy * 1.15
+            if i in bar_set:
+                bar_lift = 0.86 if ch in _LOWER_XHEIGHT else 1.18
+                my = dy_local - sy * bar_lift
+                bx0 = cur - 0.02 + sx * shear * (1.0 - (1.0 - bar_lift))
+                bx1 = cur + sx * w_g + 0.05 + sx * shear * (1.0 - (1.0 - bar_lift))
+                my2 = my + rng.normal(0, 0.018)
                 bpts = np.array([
-                    [x + (cur) * ca - my * sa, y + (cur) * sa + my * ca],
-                    [x + (cur + sx * w_g) * ca - my * sa, y + (cur + sx * w_g) * sa + my * ca],
+                    [x + bx0 * ca - my * sa, y + bx0 * sa + my * ca],
+                    [x + bx1 * ca - my2 * sa, y + bx1 * sa + my2 * ca],
                 ])
                 if medium == "pencil":
-                    self.pencil_stroke(bpts, force=f_val, width=width * 0.90, manual=True, semantic="text")
+                    self.pencil_stroke(bpts, force=f_val * 1.05, width=width * 0.94, manual=True, semantic="text")
                 else:
                     self.pen_stroke(bpts, force=f_val * 0.85, width=width * 0.85, wobble_scale=0.4, pool_start=False, pool_end=False, allow_skips=False, semantic="text")
             cur += unit * (widths[i] + spacing)

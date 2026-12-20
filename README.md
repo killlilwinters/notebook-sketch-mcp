@@ -25,6 +25,11 @@ Rendered on [`examples/papers/grid_dim.jpg`](examples/papers/grid_dim.jpg) using
 
 ![Smart Coffee Dispenser FSM rendered in muted navy ballpoint pen and upright 2H pencil on dim notebook paper](docs/assets/example_coffee_fsm.jpg)
 
+### 4. All-Pencil IEC Combinational Logic Circuit — Bus Rails, Inversion Bubbles & Boolean Overbars
+Rendered in pure graphite pencil (`geometry_medium="pencil"`, `text_medium="pencil"`, `upright_2h`) on [`examples/papers/grid_dim.jpg`](examples/papers/grid_dim.jpg) using [`examples/specs/iec_logic_circuit.json`](examples/specs/iec_logic_circuit.json) (`coordinate_mode: "grid"`, `F(ALARM) = xȳz̄w ∨ x̄yzw̄`, `+1.5°` tilt, `zero_overlap: true`):
+
+![All-pencil IEC combinational logic circuit with NOT inversion bubbles, 8 grid-snapped vertical bus rails, junction dots, and Unicode Boolean overbars](docs/assets/example_logic_circuit.jpg)
+
 ---
 
 ## How the Physics & Calibration Pipeline Works
@@ -44,7 +49,7 @@ Rendered on [`examples/papers/grid_dim.jpg`](examples/papers/grid_dim.jpg) using
 3. **Dual-Medium Procedural Rendering (`engine.py`, `glyphs.py`):**
    - **Ballpoint Pen:** presses a continuous `groove_layer` for subtle directional Sobel emboss relief; deposits 6 micro-striated ball-track filaments with railroading, touchdown wetting lag, curvature thinning, subtle micro-skips, and apex ink beads; composites via Beer-Lambert dye absorption coupled directly to the photo's real multi-scale paper-fiber luminance map, multi-scale camera PSF blur, and matched RGB sensor noise.
    - **Graphite Pencil:** deposits 10 staggered carbon grain trails modulated by real paper tooth fibers, subtle carbon dust haze, pressure variation, and optional faint background eraser smudges.
-   - **Handwritten Bezier Stroke Font:** custom vector stroke font covering full English Latin (`A–Z`, `a–z`), Ukrainian/Cyrillic (`А–Я`, `а–я`, `Є/є`, `І/і`, `Ї/ї`, `Ґ/ґ`), digits (`0–9`), and engineering/math symbols (`→`, `←`, `↔`, `¬`, `·`, `±`, `≤`, `≥`, `≠`, `№`, `&`, etc.), with distinct `slanted_hb`, `upright_2h`, and `neat_technical` handwriting styles.
+   - **Handwritten Bezier Stroke Font:** custom vector stroke font covering full English Latin (`A–Z`, `a–z`), Ukrainian/Cyrillic (`А–Я`, `а–я`, `Є/є`, `І/і`, `Ї/ї`, `Ґ/ґ`), digits (`0–9`), engineering/math symbols (`→`, `←`, `↔`, `¬`, `·`, `±`, `≤`, `≥`, `≠`, `№`, `&`, etc.), and **first-class Boolean overbars** via inline Unicode combining overlines (`\u0304`, `\u0305`, precomposed macrons like `ā`) or explicit `overbars` indices — with distinct `slanted_hb`, `upright_2h`, and `neat_technical` handwriting styles.
    - **Mix & Match Media:** set `geometry_medium` (`pen` or `pencil`) and `text_medium` (`pencil` or `pen`) independently.
 
 4. **Collision-Aware Layout & Pixel-Level Overlap Verification (`renderer.py`):**
