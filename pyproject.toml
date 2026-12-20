@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling>=1.21.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "notebook-sketch-mcp"
+version = "0.1.0"
+description = "Procedural ballpoint-pen and graphite-pencil notebook diagram renderer with automatic grid/optics calibration, CLI, and MCP server."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "killlilwinters" }
+]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "procedural-rendering",
+    "handwriting",
+    "diagram",
+    "ballpoint-pen",
+    "graphite-pencil",
+    "computer-vision",
+    "notebook"
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
+dependencies = [
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+    "opencv-python-headless>=4.9.0",
+    "pillow>=10.2.0",
+    "pillow-heif>=0.16.0",
+    "pydantic>=2.6.0",
+    "mcp>=1.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/killlilwinters/notebook-sketch-mcp"
+Repository = "https://github.com/killlilwinters/notebook-sketch-mcp"
+Issues = "https://github.com/killlilwinters/notebook-sketch-mcp/issues"
+
+[project.scripts]
+notebook-sketch = "notebook_sketch.cli:main"
+notebook-sketch-mcp = "notebook_sketch.mcp_server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/notebook_sketch"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

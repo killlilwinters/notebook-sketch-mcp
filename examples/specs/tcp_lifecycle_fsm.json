@@ -1,0 +1,90 @@
+{
+  "title": "TCP Connection Lifecycle — Simplified FSM",
+  "coordinate_mode": "normalized",
+  "nodes": [
+    {
+      "id": "closed",
+      "label": "CLOSED",
+      "sublabel": "Idle / Reset",
+      "shape": "circle",
+      "x": 0.23,
+      "y": 0.22,
+      "radius": 2.65
+    },
+    {
+      "id": "syn",
+      "label": "SYN_SENT",
+      "sublabel": "Handshake",
+      "shape": "circle",
+      "x": 0.77,
+      "y": 0.22,
+      "radius": 2.65
+    },
+    {
+      "id": "estab",
+      "label": "ESTABLISHED",
+      "sublabel": "Data Flow",
+      "shape": "circle",
+      "x": 0.77,
+      "y": 0.78,
+      "radius": 2.65
+    },
+    {
+      "id": "wait",
+      "label": "TIME_WAIT",
+      "sublabel": "2*MSL Drain",
+      "shape": "circle",
+      "x": 0.23,
+      "y": 0.78,
+      "radius": 2.65
+    }
+  ],
+  "edges": [
+    {
+      "src": "closed",
+      "dst": "syn",
+      "label": "connect() / SYN",
+      "label_side": "above",
+      "label_offset": 0.58
+    },
+    {
+      "src": "syn",
+      "dst": "estab",
+      "label": "SYN+ACK / ACK",
+      "label_side": "right",
+      "label_offset": 0.65
+    },
+    {
+      "src": "estab",
+      "dst": "wait",
+      "label": "close() / FIN",
+      "label_side": "below",
+      "label_offset": 0.62
+    },
+    {
+      "src": "wait",
+      "dst": "closed",
+      "label": "timeout (2*MSL)",
+      "label_side": "left",
+      "label_offset": 0.65
+    },
+    {
+      "src": "wait",
+      "dst": "syn",
+      "label": "reopen() / SYN\n(fast reuse)",
+      "label_along": 0.74,
+      "label_offset": 0.88,
+      "label_rotate": true
+    },
+    {
+      "src": "estab",
+      "dst": "closed",
+      "label": "RST / abort",
+      "label_along": 0.28,
+      "label_offset": 0.72,
+      "label_rotate": true
+    }
+  ],
+  "footer": "Invariants: seq_next = seq + len;  win <= rwnd;  retries <= 5",
+  "eraser_marks": true
+}

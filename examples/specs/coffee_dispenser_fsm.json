@@ -1,0 +1,93 @@
+{
+  "title": "Smart Coffee Dispenser — Control State Graph",
+  "coordinate_mode": "normalized",
+  "nodes": [
+    {
+      "id": "idle",
+      "label": "S0 (IDLE)",
+      "sublabel": "Cup Ready",
+      "shape": "circle",
+      "x": 0.11,
+      "y": 0.50,
+      "radius": 2.40
+    },
+    {
+      "id": "grind",
+      "label": "S1 (GRIND)",
+      "sublabel": "Motor = 1",
+      "shape": "circle",
+      "x": 0.34,
+      "y": 0.21,
+      "radius": 2.40
+    },
+    {
+      "id": "heat",
+      "label": "S2 (HEAT)",
+      "sublabel": "T_water = 92C",
+      "shape": "circle",
+      "x": 0.66,
+      "y": 0.21,
+      "radius": 2.40
+    },
+    {
+      "id": "brew",
+      "label": "S3 (BREW)",
+      "sublabel": "Pump = 1 (25s)",
+      "shape": "circle",
+      "x": 0.89,
+      "y": 0.50,
+      "radius": 2.40
+    },
+    {
+      "id": "rinse",
+      "label": "S4 (RINSE)",
+      "sublabel": "Flush Valve",
+      "shape": "circle",
+      "x": 0.50,
+      "y": 0.78,
+      "radius": 2.40
+    }
+  ],
+  "edges": [
+    {
+      "src": "idle",
+      "dst": "grind",
+      "label": "btn · cup",
+      "label_side": "auto",
+      "label_offset": 1.05
+    },
+    {
+      "src": "grind",
+      "dst": "heat",
+      "label": "dose_ok (18g)",
+      "label_side": "above",
+      "label_offset": 0.65
+    },
+    {
+      "src": "heat",
+      "dst": "brew",
+      "label": "temp >= 92C",
+      "label_side": "auto",
+      "label_offset": 1.15
+    },
+    {
+      "src": "brew",
+      "dst": "rinse",
+      "label": "t_brew == 25s",
+      "label_side": "auto",
+      "label_offset": 1.05
+    },
+    {
+      "src": "rinse",
+      "dst": "idle",
+      "label": "clean_done",
+      "label_side": "auto",
+      "label_offset": 1.05
+    }
+  ],
+  "footer": [
+    "Outputs: Y_motor = S1 · ¬fault;  Y_heater = (S2 + S3) · ¬overheat;",
+    "Y_pump = S3 · cup;  Y_valve = S4;  T_brew = TON(S3, 25s)"
+  ],
+  "eraser_marks": true
+}
