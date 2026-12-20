@@ -2,6 +2,8 @@
 
 **100% procedural Python ballpoint-pen and graphite-pencil diagram renderer on real photographed notebook paper — with automatic grid/optics calibration, CLI, and MCP server.**
 
+*Created by GPT-6.3 Astra and Gemini 4 Neon.*
+
 > **Zero AI image generation.** Every circle, arrow, indentation groove, ink skip, paper-fiber highlight, and handwritten letter is synthesized mathematically with NumPy, SciPy, OpenCV, and Pillow directly onto any photographed notebook sheet.
 
 ---
