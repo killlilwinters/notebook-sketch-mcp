@@ -97,6 +97,14 @@ Calibrates a blank notebook photo without drawing anything. Returns detected gri
 ### 2. `render_diagram`
 Renders a declarative `DiagramSpec` onto a photographed notebook sheet with physical ballpoint-pen and/or graphite-pencil simulation, saves the result, and returns pixel-exact overlap and calibration metrics.
 
+#### Choosing media and handwriting
+
+Omit both medium options for graphite geometry and blue ballpoint text, including gate symbols and equations. Set `text_medium="pencil"` for an all-graphite drawing. To reverse the defaults, pass `geometry_medium="pen"` and `text_medium="pencil"` together.
+
+The handwriting style controls letter shapes with either medium. Use `slanted_hb` for more joins and a flowing baseline, `upright_2h` for tighter upright letters, or `neat_technical` for more regular spacing. Common Latin and Ukrainian letters and digits have alternate stroke paths. Repeated letters use different forms when available. Each word also varies in slant, baseline, spacing and pen lifts. Keep `seed` fixed while comparing media.
+
+Ballpoint strokes simulate a shallow groove aligned to the estimated light, a brief dip in ink flow after touchdown, thin upstrokes and pooling at tight turns. Ink builds up at crossings. The renderer uses the photographed paper texture and estimates lens softness and sensor noise from the sheet. These are visual approximations.
+
 **Parameters:**
 - `paper_path` (`string`, required): Path to blank notebook photo.
 - `output_path` (`string`, required): Output file path (`.png` or `.jpg`).
@@ -108,8 +116,8 @@ Renders a declarative `DiagramSpec` onto a photographed notebook sheet with phys
 - `brightness` (`float`, default `0.0`): Additive normalized brightness offset (e.g. `-0.03` to `+0.08`).
 - `white_balance` (`list[float] | null`, optional): `[r, g, b]` color gains (e.g. `[1.03, 1.01, 0.97]` warm or `[0.99, 1.01, 1.02]` cool).
 - `lighting_grad` (`list[float] | null`, optional): `[gx, gy]` directional illumination gradient across the page.
-- `geometry_medium` (`"pen" | "pencil"`, default `"pen"`): Medium for circles, boxes, arrows, and logic gates.
-- `text_medium` (`"pen" | "pencil"`, default `"pencil"`): Medium for titles, labels, and footer equations.
+- `geometry_medium` (`"pen" | "pencil"`, default `"pencil"`): Medium for circles, boxes, arrows, and logic gates.
+- `text_medium` (`"pen" | "pencil"`, default `"pen"`): Medium for titles, labels, and footer equations.
 - `pen_color` (`string`, default `"blue_ballpoint"`): One of `blue_ballpoint`, `navy_ballpoint`, `black_ballpoint`, `red_ballpoint`.
 - `handwriting_style` (`string`, default `"slanted_hb"`): One of `slanted_hb`, `upright_2h`, `neat_technical`.
 - `pencil_preset` (`string | null`, optional): Override graphite grade (`hb_graphite`, `2h_graphite`, `2b_graphite`).
@@ -122,8 +130,8 @@ Renders a declarative `DiagramSpec` onto a photographed notebook sheet with phys
   "output_path": "/abs/path/to/output.jpg",
   "width_px": 2380,
   "height_px": 1428,
-  "geometry_medium": "pen",
-  "text_medium": "pencil",
+  "geometry_medium": "pencil",
+  "text_medium": "pen",
   "pen_preset": "blue_ballpoint",
   "handwriting_style": "slanted_hb",
   "seed": 202611,

@@ -11,7 +11,7 @@ from PIL import Image
 from scipy.interpolate import CubicSpline
 
 from notebook_sketch.calibration import PaperCalibration
-from notebook_sketch.glyphs import FALLBACK_GLYPH, bezier_sample, get_glyph_table
+from notebook_sketch.glyphs import FALLBACK_GLYPH, bezier_sample, get_allographs, get_glyph_table
 from notebook_sketch.presets import (
     HANDWRITING_PRESETS,
     PEN_PRESETS,
@@ -23,7 +23,6 @@ from notebook_sketch.presets import (
 
 
 _COMBINING_OVERLINES = {"\u0304", "\u0305"}
-_LOWER_XHEIGHT = set("acegmnopqrsuvwxyzавгежзиклмнопрстуфхцчшщьюя")
 
 
 def parse_overbars(txt: str, extra_overbars: tuple[int, ...] = ()) -> tuple[str, set[int]]:
@@ -77,6 +76,11 @@ class SketchEngine:
             p_name if isinstance(p_name, PencilPreset) else PENCIL_PRESETS[p_name]
         )
         self.glyphs = get_glyph_table(self.hw.glyph_variant)
+
+        self.allographs = get_allographs(self.hw.glyph_variant)
+        self._last_form = (None, -1)
+        # Separate the writer's motor plan from the ink/graphite sampling.
+        self.hand = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(1,)))
 
         # Physical media channels
         self.pen_layer = np.zeros((self.h, self.w), dtype=np.float32)
@@ -159,8 +163,14 @@ class SketchEngine:
         tangent /= np.maximum(1e-4, np.linalg.norm(tangent, axis=1)[:, None])
         norm = np.stack((-tangent[:, 1], tangent[:, 0]), axis=1)
 
-        dt = np.linalg.norm(np.gradient(tangent, axis=0), axis=1)
-        curv = np.clip(dt * 18.0, 0.0, 1.0)
+        # Compare tangents either side of the ball contact patch. Sharp
+        # reversals slow the hand and leave more paste per unit distance.
+        span = max(1, round(5 * self.px_scale))
+        idx = np.arange(n)
+        turn = np.linalg.norm(tangent[np.minimum(idx+span, n-1)] -
+                              tangent[np.maximum(idx-span, 0)], axis=1) / 2
+        down = tangent[:, 1] if semantic == "text" else np.zeros(n)
+        speed = np.clip(1 - .16 * down - .55 * turn, .43, 1.25)
 
         wobble = wobble_scale * self.px_scale * (
             self._noise1(n, 210 * self.px_scale) * min(1.85, L * 0.42)
@@ -174,37 +184,40 @@ class SketchEngine:
 
         mech_press = force * rng.uniform(0.90, 1.12) * np.clip(
             1.0 + self._noise1(n, 180 * self.px_scale) * 0.14 + self._noise1(n, 45 * self.px_scale) * 0.06,
-            0.68,
-            1.32,
+            0.62,
+            1.40,
         )
+        mech_press *= 1 + .12 * down + .24 * turn
+        if semantic == "text":
+            mech_press *= 1 - .28 * np.exp(-d_end / (4.0 * self.px_scale))
         # Mechanical paper indentation groove
-        self._deposit(q, 0.55 * width * mech_press, 1.65 * self.px_scale, self.groove_layer)
+        self._deposit(q, 0.76 * self.px_scale * width * mech_press, 1.65 * self.px_scale, self.groove_layer)
 
         end_pool = np.ones(n)
         if pool_start:
             end_pool *= (
                 1.0
                 + 0.48 * np.exp(-d_start / (3.2 * self.px_scale))
-                - 0.16 * np.exp(-((d_start - 9.0 * self.px_scale) / (5.5 * self.px_scale)) ** 2)
+                - 0.40 * np.exp(-((d_start - 5.0 * self.px_scale) / (3.0 * self.px_scale)) ** 2)
             )
         if pool_end:
             end_pool *= 1.0 + 0.42 * np.exp(-d_end / (3.6 * self.px_scale))
 
         ink_flow = np.clip(
             1.0
-            + self._noise1(n, 145 * self.px_scale) * 0.16
+            + self._noise1(n, 145 * self.px_scale) * 0.20
             + self._noise1(n, 34 * self.px_scale) * 0.10
             + self._noise1(n, 9 * self.px_scale) * 0.07
-            - curv * 0.12,
+            + .56 * (1 / speed - 1),
             0.42,
-            1.35,
+            1.65,
         )
 
-        if allow_skips and L > 1.8:
+        if allow_skips and L > .23:
             n_skips = int(rng.poisson(min(3.0, L * 0.18)))
             for _ in range(n_skips):
-                c_idx = rng.uniform(0.08, 0.92) * n
-                w_idx = rng.uniform(6.0, 22.0) * self.px_scale
+                c_idx = rng.choice(n, p=speed**4 / np.sum(speed**4))
+                w_idx = rng.uniform(2.5, 8.0) * self.px_scale
                 depth = rng.uniform(0.22, 0.48)
                 ink_flow *= 1.0 - depth * np.exp(-0.5 * ((np.arange(n) - c_idx) / w_idx) ** 2)
 
@@ -230,17 +243,23 @@ class SketchEngine:
             )
             a = off * rad_arr * 0.80 + self._noise1(n, 42 * self.px_scale) * 0.16 * self.px_scale
             trail = q + a[:, None] * norm
-            gain = 0.56 * width * ink_press * rail_w * fil_mod * rng.uniform(0.90, 1.10)
+            gain = 0.59 * self.px_scale * width * ink_press * rail_w * fil_mod * rng.uniform(0.90, 1.10)
             self._deposit(trail, gain, 0.55 * self.px_scale, self.pen_layer)
             if k in (1, 4):
                 self._deposit(trail, gain * 0.5, 0.55 * self.px_scale, sem_layer)
 
+        # Deposit one bead per tight bend, not one per path sample.
+        peaks = np.flatnonzero((turn[1:-1] > .54) & (turn[1:-1] > turn[:-2])
+                               & (turn[1:-1] >= turn[2:])) + 1
+        if len(peaks):
+            beads = turn[peaks] * force * width * self.px_scale**2 * 3.2
+            self._deposit(q[peaks], beads, 1.18 * self.px_scale, self.pen_layer)
         if pool_start and rng.uniform() < 0.78:
             pt0 = q[0:1] + rng.normal(0, 0.35 * self.px_scale, (1, 2))
-            self._deposit(pt0, np.array([rng.uniform(1.1, 2.0) * force]), 1.05 * self.px_scale, self.pen_layer)
+            self._deposit(pt0, np.array([rng.uniform(1.1, 2.0) * force * self.px_scale**2]), 1.05 * self.px_scale, self.pen_layer)
         if pool_end and rng.uniform() < 0.72:
             pt1 = q[-1:] + rng.normal(0, 0.35 * self.px_scale, (1, 2))
-            self._deposit(pt1, np.array([rng.uniform(0.9, 1.7) * force]), 0.98 * self.px_scale, self.pen_layer)
+            self._deposit(pt1, np.array([rng.uniform(0.9, 1.7) * force * self.px_scale**2]), 0.98 * self.px_scale, self.pen_layer)
 
     # =========================================================================
     # GRAPHITE PENCIL STROKES
@@ -305,7 +324,7 @@ class SketchEngine:
             * np.sqrt(pressure / max(force, 0.1))
         )
 
-        gain_scale = 0.47
+        gain_scale = 0.47 * self.px_scale
         blur_r = 0.62 * self.px_scale
         sem_layer = None if layer is not None else (self.geom_mask if semantic == "geom" else self.text_mask)
         for k in range(10):
@@ -344,7 +363,7 @@ class SketchEngine:
     # =========================================================================
 
     def draw_circle(
-        self, cx: float, cy: float, r: float, medium: str = "pen", force: float = 1.0, width: float = 1.0
+        self, cx: float, cy: float, r: float, medium: str = "pencil", force: float = 1.0, width: float = 1.0
     ):
         """Draw organic freehand circle with natural 4-10mm loop closure; returns boundary_at(angle) fn."""
         rng = self.rng
@@ -395,7 +414,7 @@ class SketchEngine:
         cy: float,
         w: float,
         h: float,
-        medium: str = "pen",
+        medium: str = "pencil",
         rounded: bool = False,
         force: float = 1.02,
         width: float = 1.0,
@@ -453,7 +472,7 @@ class SketchEngine:
         self,
         p0,
         p1,
-        medium: str = "pen",
+        medium: str = "pencil",
         force: float = 1.0,
         width: float = 0.96,
         bow: float = 0.0,
@@ -485,7 +504,7 @@ class SketchEngine:
         self,
         p0,
         p1,
-        medium: str = "pen",
+        medium: str = "pencil",
         directed: bool = True,
         force: float = 1.0,
         width: float = 0.96,
@@ -537,7 +556,7 @@ class SketchEngine:
                 self.pencil_stroke([apex2, m2, w2], force=force * 1.12, width=width, manual=True, semantic="geom")
         return pts
 
-    def draw_dot(self, x: float, y: float, medium: str = "pen", radius: float = 0.12) -> None:
+    def draw_dot(self, x: float, y: float, medium: str = "pencil", radius: float = 0.12) -> None:
         th = np.linspace(self.rng.uniform(-1.0, 1.0), np.pi * 6.5, 90)
         r = np.linspace(0.015, radius, len(th)) * (1.0 + 0.045 * self._noise1(len(th), 6.0))
         pts = np.column_stack((x + r * np.cos(th), y + 1.05 * r * np.sin(th)))
@@ -553,8 +572,8 @@ class SketchEngine:
         w: float,
         h: float,
         gate_type: str,
-        geom_medium: str = "pen",
-        text_medium: str = "pencil",
+        geom_medium: str = "pencil",
+        text_medium: str = "pen",
     ) -> None:
         """Draw IEC/GOST rectangular logic gate (AND, OR, NOT, XOR, NAND, NOR) with optional inversion bubble."""
         gtype = gate_type.upper()
@@ -578,6 +597,47 @@ class SketchEngine:
         widths = [self.glyphs.get(c, FALLBACK_GLYPH)[0] for c in clean_txt]
         return unit * (sum(widths) + self.hw.spacing * max(0, len(clean_txt) - 1))
 
+    def _choose_form(self, ch: str):
+        """Sample a writer's preferred shape, excluding the last adjacent form."""
+        options = self.allographs.get(ch, (FALLBACK_GLYPH,))
+        prev, index = self._last_form
+        if len(options) == 1:
+            chosen = 0
+        elif ch == prev:
+            chosen = int(self.hand.integers(len(options) - 1))
+            chosen += int(chosen >= index)
+        elif self.hand.random() < self.hw.preferred_form:
+            chosen = 0
+        else:
+            chosen = int(self.hand.integers(1, len(options)))
+        self._last_form = (ch, chosen)
+        return options[chosen]
+
+    def _letter_paths(self, ch, parts, amplitude):
+        """Bend all strokes of a letter in a shared smooth displacement field."""
+        rng = self.hand
+        bend, twist = rng.normal(0, .028 * amplitude, 2)
+        for path in parts:
+            controls = [
+                np.asarray(cmd) + rng.normal(0, .015 * amplitude, len(cmd))
+                for cmd in path
+            ]
+            v = bezier_sample(controls)
+            u, t = v.T
+            u += bend * np.sin(np.pi * t)
+            t += twist * np.sin(4 * u)
+            # Stop just short of closing some loops, follow through on others.
+            if len(v) >= 3 and ch in "oad0QOоаОбв" and np.linalg.norm(v[0] - v[-1]) < .2:
+                v[-1] += rng.uniform(-.055, .055) * amplitude * (v[-1] - v[-3]) / max(
+                    .001, np.linalg.norm(v[-1] - v[-3])
+                )
+            elif ch.isalpha() and np.ptp(t) > .34:
+                if rng.random() < .18 * amplitude and t[0] < .6:
+                    v = np.vstack([v[0] + [-.045, .047], v[0] + [-.02, .006], v])
+                if rng.random() < .30 * amplitude and .88 < t[-1] < 1.1:
+                    v = np.vstack([v, v[-1] + [.025, .009], v[-1] + [.081, -.043]])
+            yield v
+
     def draw_text(
         self,
         txt: str,
@@ -587,75 +647,80 @@ class SketchEngine:
         fit: float | None = None,
         align: str = "left",
         angle_deg: float = 0.0,
-        medium: str = "pencil",
+        medium: str = "pen",
         force: float | None = None,
         width: float = 0.95,
         overbars: tuple[int, ...] = (),
     ) -> float:
-        clean_txt, bar_set = parse_overbars(txt, tuple(overbars))
-        if not clean_txt:
+        clean, bars = parse_overbars(txt, tuple(overbars))
+        if not clean:
             return 0.0
-        rng = self.rng
-        slant = rng.uniform(*self.hw.slant_range)
-        spacing = self.hw.spacing
-        j_s = self.hw.jitter_scale
-        f_val = self.hw.stroke_force if force is None else force
-
-        widths = np.array(
-            [self.glyphs.get(c, FALLBACK_GLYPH)[0] * rng.uniform(0.94, 1.05) for c in clean_txt],
-            dtype=np.float64,
-        )
-        amount = float(widths.sum() + spacing * max(0, len(clean_txt) - 1))
-        unit = (fit / amount) if fit else (height * 0.94)
-        total_w = unit * amount
-
-        if align == "center":
-            cur = -0.5 * total_w
-        elif align == "right":
-            cur = -total_w
-        else:
-            cur = 0.0
-        start_cur = cur
-
+        rng = self.hand
+        hw = self.hw
+        amp = hw.jitter_scale
+        pressure = hw.stroke_force if force is None else force
+        forms = [self._choose_form(c) for c in clean]
+        # Normalize *after* varying advances. Measurement, anchoring and fit
+        # then agree even when a wide alternate replaces a narrow glyph.
+        n = len(clean)
+        widths = np.array([w for w, _ in forms]) * (1 + amp * rng.uniform(-.13, .13, n))
+        cluster = np.cos(np.arange(n) * 2.35 + rng.uniform(0, 6.28))
+        gaps = hw.spacing * (1 + amp * (.22 * cluster + rng.uniform(-.19, .19, n)))
+        for i, ch in enumerate(clean[1:]):
+            if ch.isupper() or not ch.isalnum():
+                gaps[i] += .045
+            if clean[i] in "¬Q" or (ch.isdigit() and clean[i].isupper()):
+                gaps[i] += .14
+        gaps[-1] = 0
+        total = fit or self.measure_text(txt, height)
+        unit = total / (widths.sum() + gaps.sum())
+        cur = {"center": -.5, "right": -1.0}.get(align, 0.0) * total
         rad = np.deg2rad(angle_deg)
-        ca, sa = np.cos(rad), np.sin(rad)
+        rotation = np.array([[np.cos(rad), np.sin(rad)], [-np.sin(rad), np.cos(rad)]])
 
-        for i, ch in enumerate(clean_txt):
-            w_g, parts = self.glyphs.get(ch, FALLBACK_GLYPH)
-            sx = widths[i] * unit / max(w_g, 1e-4)
-            sy = height * rng.uniform(0.945, 1.045)
-            dy_local = rng.normal(0, 0.020 * j_s) + self.hw.baseline_wave * np.sin((cur - start_cur) * 0.65)
-            shear = slant + rng.normal(0, 0.032 * j_s)
-            tilt = rng.normal(0, 0.036 * j_s)
-            for g in parts:
-                pts_j = [np.asarray(j, dtype=np.float64) + rng.normal(0, 0.017 * j_s, len(j)) for j in g]
-                v = bezier_sample(pts_j, steps=20)
-                lx = cur + sx * (v[:, 0] + shear * (1.0 - v[:, 1]))
-                ly = dy_local + sy * (v[:, 1] - 1.0 + tilt * v[:, 0])
-                gx = x + lx * ca - ly * sa
-                gy = y + lx * sa + ly * ca
-                gpts = np.column_stack([gx, gy])
-                if medium == "pencil":
-                    self.pencil_stroke(gpts, force=f_val, width=width, manual=True, semantic="text")
-                else:
-                    self.pen_stroke(gpts, force=f_val * 0.85, width=width * 0.86, wobble_scale=0.55, pool_start=False, pool_end=False, allow_skips=False, semantic="text")
+        def write(points, weight=1.0, thickness=1.0):
+            path = np.asarray(points) @ rotation + [x, y]
+            self._draw_stroke(path, medium, pressure * weight, width * thickness,
+                              wobble_scale=.45, semantic="text")
 
-            if i in bar_set:
-                bar_lift = 0.86 if ch in _LOWER_XHEIGHT else 1.18
-                my = dy_local - sy * bar_lift
-                bx0 = cur - 0.02 + sx * shear * (1.0 - (1.0 - bar_lift))
-                bx1 = cur + sx * w_g + 0.05 + sx * shear * (1.0 - (1.0 - bar_lift))
-                my2 = my + rng.normal(0, 0.018)
-                bpts = np.array([
-                    [x + bx0 * ca - my * sa, y + bx0 * sa + my * ca],
-                    [x + bx1 * ca - my2 * sa, y + bx1 * sa + my2 * ca],
-                ])
-                if medium == "pencil":
-                    self.pencil_stroke(bpts, force=f_val * 1.05, width=width * 0.94, manual=True, semantic="text")
-                else:
-                    self.pen_stroke(bpts, force=f_val * 0.85, width=width * 0.85, wobble_scale=0.4, pool_start=False, pool_end=False, allow_skips=False, semantic="text")
-            cur += unit * (widths[i] + spacing)
-        return total_w
+        slant = rng.uniform(*hw.slant_range)
+        phase = rng.uniform(0, 2 * np.pi)
+        previous = None
+        for i, (ch, (w, parts)) in enumerate(zip(clean, forms)):
+            if i == 0 or clean[i-1].isspace():
+                rate = 2 * np.pi / rng.uniform(4.5, 9.8)
+            phase += rate
+            wave = np.sin(phase)
+            sx = unit * widths[i] / w
+            sy = height * (1 + amp * (.032 * wave + rng.uniform(-.077, .077)))
+            baseline = height * (hw.baseline_wave * wave + amp * rng.uniform(-.055, .055))
+            shear = slant + amp * (.042 * np.cos(phase) + rng.uniform(-.086, .086))
+            tilt = rng.normal(0, .044 * amp)
+            paths = []
+            for v in self._letter_paths(ch, parts, amp):
+                px = cur + sx * (v[:, 0] + shear * (1 - v[:, 1]))
+                py = baseline + sy * (v[:, 1] - 1 + tilt * v[:, 0])
+                paths.append(np.column_stack([px, py]))
+            if paths:
+                ink = np.vstack(paths)
+                if (previous is not None and ch.islower() and clean[i-1].islower()
+                        and rng.random() < hw.join_probability):
+                    # Join only neighboring lower bowls with a light return stroke.
+                    start = previous[np.argmax(previous[:, 0] + .38 * previous[:, 1])]
+                    end = ink[np.argmin(ink[:, 0] - .22 * ink[:, 1])]
+                    if 0 < end[0] - start[0] < height * .48 and abs(start[1]-end[1]) < height * .32:
+                        write([start, (start + end) / 2 + [0, height * .048], end], .28, .46)
+                for path in paths:
+                    write(path, .88 if medium == "pen" else 1 / 1.12)
+                if i in bars:
+                    top = ink[:, 1].min() - .20 * height
+                    left, right = ink[:, 0].min(), ink[:, 0].max()
+                    write([[left, top], [right, top + rng.normal(0, height * .027)]], .93, .93)
+                previous = ink
+            else:
+                previous = None
+            cur += unit * (widths[i] + gaps[i])
+        return float(total)
 
     def add_eraser_smudge(self, p0, p1) -> None:
         self.pencil_stroke([p0, p1], force=0.62, width=0.92, manual=False, layer=self.eraser_layer)
@@ -780,24 +845,30 @@ class SketchEngine:
             )
             raw_ink = self.pen_layer * pen_fiber + self._blur(
                 self.pen_layer, 1.4 * self.px_scale
-            ) * 0.075 * np.clip(1.0 + grain2 * 0.35, 0.3, 1.7)
+            ) * 0.085 * np.clip(1.0 + high_med * hm_scale + grain2 * 0.24, 0.3, 1.7)
 
-            ink_cov = 1.0 - np.exp(-raw_ink * self.pen.density_scale)
+            # Sum the deposited paste before absorption. Thin tracks transmit
+            # paper colour, crossings approach a glossy, nearly opaque film.
+            depth = np.log1p(raw_ink * self.pen.density_scale)
+            ink_cov = 1.0 - np.exp(-depth)
+            absorb = np.float32(self.pen.absorb_rgb)
+            glare = np.float32(self.pen.glare_rgb) * self.pen.glare_amount
+            gloss = glare * (ink_cov[:, :, None] ** 2)
+            loss = (1 - np.exp(-depth[:, :, None] * absorb)) * (1 - gloss)
             # Multi-scale camera optical PSF matched to measured optics
-            s_core = max(0.75, opt.psf_sigma * 0.96)
+            # The estimated PSF is already the effective spread. Compensate
+            # for the nib prefilter and the wider halo kernels below.
+            s_core = max(.59, opt.psf_sigma * .74)
             s_mid = s_core * 1.82
             s_tail = s_core * 3.10
-            if opt.is_dim_photo:
-                ink_cov = 0.60 * self._blur(ink_cov, s_core) + 0.29 * self._blur(ink_cov, s_mid) + 0.11 * self._blur(ink_cov, s_tail)
-            else:
-                ink_cov = 0.66 * self._blur(ink_cov, s_core) + 0.25 * self._blur(ink_cov, s_mid) + 0.09 * self._blur(ink_cov, s_tail)
-            ink_cov = np.clip(ink_cov + ink_cov * grain * (0.032 if opt.is_dim_photo else 0.024), 0.0, 1.0)
+            # Blur reflected light, not pigment concentration.
+            core, mid = (.60, .29) if opt.is_dim_photo else (.66, .25)
+            def camera(a):
+                return (core * self._blur(a, s_core) + mid * self._blur(a, s_mid)
+                        + (1 - core - mid) * self._blur(a, s_tail))
 
-            absorb = np.float32(self.pen.absorb_rgb)
-            trans = np.exp(-ink_cov[:, :, None] * absorb[None, None, :])
-            glare_amt = self.pen.glare_amount * (1.35 if opt.is_dim_photo else 1.0)
-            glare = glare_amt * ink_cov[:, :, None] * np.float32(self.pen.glare_rgb)[None, None, :]
-            out = out * trans + im_f * glare * (1.0 - trans)
+            ink_cov = camera(ink_cov)
+            out *= 1 - camera(loss)
 
             # Inject matched luminance + RGB chroma sensor noise into ink pixels
             l_amp = float(np.clip(opt.luma_noise_std * 0.65, 2.2, 4.2))
@@ -807,6 +878,9 @@ class SketchEngine:
             if opt.noise_corr_sigma > 0.2:
                 luma_n = self._blur(luma_n, opt.noise_corr_sigma * 0.85)
                 chroma_n = self._blur(chroma_n, opt.noise_corr_sigma * 1.15)
+            # Filtering correlates neighboring pixels but also lowers their RMS.
+            luma_n /= max(1e-6, float(luma_n.std()))
+            chroma_n /= max(1e-6, float(chroma_n.std()))
             out += (luma_n[:, :, None] * l_amp + chroma_n * c_amp[None, None, :]) * (ink_cov[:, :, None] ** 0.75)
 
         return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))

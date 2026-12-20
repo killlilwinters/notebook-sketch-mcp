@@ -27,6 +27,11 @@ def _extract_json(call_result):
 
 def test_mcp_list_tools():
     tools = asyncio.run(server.list_tools())
+    render = next(t for t in tools if t.name == "render_diagram")
+    schema = getattr(render, "input_schema", None) or render.inputSchema
+    defaults = schema["properties"]
+    assert defaults["geometry_medium"]["default"] == "pencil"
+    assert defaults["text_medium"]["default"] == "pen"
     names = {t.name for t in tools}
     assert {"inspect_paper", "render_diagram", "list_presets", "get_spec_schema"}.issubset(names)
 

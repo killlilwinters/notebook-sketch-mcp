@@ -39,13 +39,15 @@ class HandwritingPreset:
     baseline_wave: float
     jitter_scale: float
     stroke_force: float
+    preferred_form: float = 0.70
+    join_probability: float = 0.0
 
 
 PEN_PRESETS: dict[str, PenPreset] = {
     "blue_ballpoint": PenPreset(
         name="blue_ballpoint",
         description="Classic dark indigo-blue oil-paste ballpoint pen (Methyl Violet + Victoria Blue).",
-        absorb_rgb=(3.05, 2.38, 1.24),
+        absorb_rgb=(3.05, 2.57, 1.04),
         density_scale=0.72,
         glare_rgb=(0.65, 0.72, 0.95),
         glare_amount=0.055,
@@ -57,7 +59,7 @@ PEN_PRESETS: dict[str, PenPreset] = {
     "navy_ballpoint": PenPreset(
         name="navy_ballpoint",
         description="Deep muted navy-indigo ballpoint pen suited for dim ambient lighting.",
-        absorb_rgb=(2.65, 2.22, 1.38),
+        absorb_rgb=(2.85, 2.35, 1.18),
         density_scale=0.68,
         glare_rgb=(0.75, 0.80, 0.95),
         glare_amount=0.080,
@@ -125,24 +127,28 @@ PENCIL_PRESETS: dict[str, PencilPreset] = {
 HANDWRITING_PRESETS: dict[str, HandwritingPreset] = {
     "slanted_hb": HandwritingPreset(
         name="slanted_hb",
-        description="Natural right-slanted student notebook handwriting in medium-dark HB graphite.",
+        description="Right-slanted handwriting with occasional joins. Uses HB for pencil strokes.",
         glyph_variant="slanted",
-        slant_range=(0.095, 0.165),
+        slant_range=(0.14, 0.225),
         spacing=0.132,
         pencil_preset="hb_graphite",
-        baseline_wave=0.022,
+        baseline_wave=0.060,
+        preferred_form=0.56,
+        join_probability=0.26,
         jitter_scale=1.0,
         stroke_force=1.18,
     ),
     "upright_2h": HandwritingPreset(
         name="upright_2h",
-        description="Compact upright engineering-notebook printing in lighter 2H graphite.",
+        description="Compact upright printing with few joins. Uses 2H for pencil strokes.",
         glyph_variant="upright",
         slant_range=(-0.042, 0.025),
-        spacing=0.148,
+        spacing=0.126,
         pencil_preset="2h_graphite",
-        baseline_wave=0.016,
-        jitter_scale=0.92,
+        baseline_wave=0.047,
+        preferred_form=0.68,
+        join_probability=0.06,
+        jitter_scale=1.08,
         stroke_force=1.16,
     ),
     "neat_technical": HandwritingPreset(
@@ -153,7 +159,7 @@ HANDWRITING_PRESETS: dict[str, HandwritingPreset] = {
         spacing=0.142,
         pencil_preset="hb_graphite",
         baseline_wave=0.010,
-        jitter_scale=0.72,
+        jitter_scale=0.48,
         stroke_force=1.20,
     ),
 }

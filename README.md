@@ -10,20 +10,23 @@
 
 ## Visual Showcase
 
-### 1. Bright Desk Photo — Dark Indigo Ballpoint Scheme + Slanted HB Graphite Text
-Rendered with `notebook-sketch render` on [`examples/papers/grid_bright.jpg`](examples/papers/grid_bright.jpg) using [`examples/specs/tcp_lifecycle_fsm.json`](examples/specs/tcp_lifecycle_fsm.json) (`blue_ballpoint` + `slanted_hb`, `+2.4°` angle, `zero_overlap: true`):
+### 1. TCP lifecycle · graphite diagram and blue ballpoint lettering
 
-![TCP Connection Lifecycle FSM rendered in ballpoint pen and graphite pencil on checkered notebook paper](docs/assets/example_tcp_fsm.jpg)
+The CLI and MCP server draw **geometry in pencil** and write **text in blue ballpoint pen** by default. This [TCP example](examples/specs/tcp_lifecycle_fsm.json) uses the [bright sheet](examples/papers/grid_bright.jpg), `slanted_hb` handwriting and a +2.4° rotation.
 
-### 2. 100% Native Close-Up — Paper Groove, Oil-Paste Ink & Graphite Grain
-Notice the directional paper indentation trough alongside the pen strokes, darker indigo oil-paste absorption coupled to real paper fibers, two-stroke hand-drawn arrowheads with pooled ink tips, natural off-track circle loop closure, and camera-matched lens softness & sensor grain:
+![Graphite state circles and arrows with blue ballpoint labels on bright grid paper](docs/assets/example_tcp_fsm.jpg)
 
-![100% native close-up showing ballpoint pen indentation groove, dark ink pooling, and graphite pencil texture](docs/assets/example_closeup.png)
+### 2. Native-resolution detail
 
-### 3. Dim Room Photo — Muted Navy Ballpoint + Upright 2H Graphite Text
-Rendered on [`examples/papers/grid_dim.jpg`](examples/papers/grid_dim.jpg) using [`examples/specs/coffee_dispenser_fsm.json`](examples/specs/coffee_dispenser_fsm.json) (`navy_ballpoint` + `upright_2h`, `-2.6°` opposite tilt, dim low-light optics matching, `zero_overlap: true`):
+Compare the two n’s in `connect()`. Each follows a different stroke path. The crop also shows how the pen darkens at turns and how the paper grain breaks up the graphite around the circle.
 
-![Smart Coffee Dispenser FSM rendered in muted navy ballpoint pen and upright 2H pencil on dim notebook paper](docs/assets/example_coffee_fsm.jpg)
+![Native crop of the CLOSED state and connect transition showing handwriting and graphite texture](docs/assets/example_closeup.png)
+
+### 3. Coffee dispenser · upright navy lettering in low light
+
+The [coffee dispenser](examples/specs/coffee_dispenser_fsm.json) uses the [dim sheet](examples/papers/grid_dim.jpg), `navy_ballpoint`, `upright_2h` and a −2.6° rotation. The geometry stays in pencil.
+
+![Coffee dispenser state graph in graphite with upright navy ballpoint labels](docs/assets/example_coffee_fsm.jpg)
 
 ### 4. All-Pencil IEC Combinational Logic Circuit — Bus Rails, Inversion Bubbles & Boolean Overbars
 Rendered in pure graphite pencil (`geometry_medium="pencil"`, `text_medium="pencil"`, `upright_2h`) on [`examples/papers/grid_dim.jpg`](examples/papers/grid_dim.jpg) using [`examples/specs/iec_logic_circuit.json`](examples/specs/iec_logic_circuit.json) (`coordinate_mode: "grid"`, `F(ALARM) = xȳz̄w ∨ x̄yzw̄`, `+1.5°` tilt, `zero_overlap: true`):
@@ -47,10 +50,11 @@ Rendered in pure graphite pencil (`geometry_medium="pencil"`, `text_medium="penc
    - **Sensor noise floor:** robustly estimates high-frequency luminance std, per-channel RGB chroma noise, and low-light ISP spatial denoising smoothness.
 
 3. **Dual-Medium Procedural Rendering (`engine.py`, `glyphs.py`):**
-   - **Ballpoint Pen:** presses a continuous `groove_layer` for subtle directional Sobel emboss relief; deposits 6 micro-striated ball-track filaments with railroading, touchdown wetting lag, curvature thinning, subtle micro-skips, and apex ink beads; composites via Beer-Lambert dye absorption coupled directly to the photo's real multi-scale paper-fiber luminance map, multi-scale camera PSF blur, and matched RGB sensor noise.
+   - **Handwriting** uses multiple stroke shapes (allographs) for common Latin and Ukrainian letters and all ten digits. Adjacent repeats choose different shapes when available. Smooth baseline drift, changing slant, Bézier control-point variation, small hooks and occasional joins give each word a rhythm. The renderer fits those variations to the measured label width so alignment stays stable.
+   - **Ballpoint pen** simulates six ink tracks and a shallow groove lit from the estimated direction of the room light. Fast upstrokes can skip, while downstrokes and tight bends deposit more ink. The paper texture modulates dye absorption, and crossing strokes build up density before the renderer applies estimated optical blur and sensor noise.
    - **Graphite Pencil:** deposits 10 staggered carbon grain trails modulated by real paper tooth fibers, subtle carbon dust haze, pressure variation, and optional faint background eraser smudges.
    - **Handwritten Bezier Stroke Font:** custom vector stroke font covering full English Latin (`A–Z`, `a–z`), Ukrainian/Cyrillic (`А–Я`, `а–я`, `Є/є`, `І/і`, `Ї/ї`, `Ґ/ґ`), digits (`0–9`), engineering/math symbols (`→`, `←`, `↔`, `¬`, `·`, `±`, `≤`, `≥`, `≠`, `№`, `&`, etc.), and **first-class Boolean overbars** via inline Unicode combining overlines (`\u0304`, `\u0305`, precomposed macrons like `ā`) or explicit `overbars` indices — with distinct `slanted_hb`, `upright_2h`, and `neat_technical` handwriting styles.
-   - **Mix & Match Media:** set `geometry_medium` (`pen` or `pencil`) and `text_medium` (`pencil` or `pen`) independently.
+   - **Media and reproducibility** are independent of letter shape. Set `geometry_medium` and `text_medium` separately to `pencil` or `pen`. Keep the same seed, inputs and renderer version to reproduce the handwriting. Change the seed for another take.
 
 4. **Collision-Aware Layout & Pixel-Level Overlap Verification (`renderer.py`):**
    - Automatically places state nodes and nudges transition labels outward away from nodes, shafts, crossing diagonals, and other labels.
@@ -89,8 +93,8 @@ notebook-sketch render \
   --angle=2.4 \
   --tilt=0.028,-0.020 \
   --contrast=1.10 \
-  --geometry-medium pen \
-  --text-medium pencil \
+  --geometry-medium pencil \
+  --text-medium pen \
   --pen-color blue_ballpoint \
   --style slanted_hb \
   --seed 202611

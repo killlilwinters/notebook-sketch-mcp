@@ -44,8 +44,6 @@ def test_cli_render_tcp_fsm_zero_overlap(tmp_path: Path, capsys):
         "--angle=2.4",
         "--tilt=0.028,-0.020",
         "--contrast=1.10",
-        "--geometry-medium", "pen",
-        "--text-medium", "pencil",
         "--pen-color", "blue_ballpoint",
         "--style", "slanted_hb",
         "--seed", "202611",
@@ -53,6 +51,8 @@ def test_cli_render_tcp_fsm_zero_overlap(tmp_path: Path, capsys):
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert out.exists()
+    assert payload["geometry_medium"] == "pencil"
+    assert payload["text_medium"] == "pen"
     assert payload["overlap"]["zero_overlap"] is True
     assert payload["overlap"]["raw_touch_px"] == 0
     with Image.open(out) as im:
@@ -71,8 +71,6 @@ def test_cli_render_coffee_fsm_zero_overlap(tmp_path: Path, capsys):
         "--tilt=-0.030,0.020",
         "--contrast=1.16",
         "--brightness=0.075",
-        "--geometry-medium", "pen",
-        "--text-medium", "pencil",
         "--pen-color", "navy_ballpoint",
         "--style", "upright_2h",
         "--seed", "202622",
@@ -80,5 +78,7 @@ def test_cli_render_coffee_fsm_zero_overlap(tmp_path: Path, capsys):
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert out.exists()
+    assert payload["geometry_medium"] == "pencil"
+    assert payload["text_medium"] == "pen"
     assert payload["overlap"]["zero_overlap"] is True
     assert payload["overlap"]["raw_touch_px"] == 0
