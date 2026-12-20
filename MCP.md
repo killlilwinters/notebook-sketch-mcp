@@ -101,7 +101,7 @@ Renders a declarative `DiagramSpec` onto a photographed notebook sheet with phys
 
 Omit both medium options for graphite geometry and ballpoint text, including gate symbols and equations. Set `text_medium="pencil"` for an all-graphite drawing. To reverse the defaults, pass `geometry_medium="pen"` and `text_medium="pencil"` together.
 
-The handwriting style controls letter shapes with either medium. Use `slanted_hb` for more joins and a flowing baseline, `upright_2h` for detached, narrow block letters and short arrowheads, or `neat_technical` for wide drafting letters with level crossbars. Common Latin and Ukrainian letters and digits have alternate stroke paths. Repeated letters use different forms when available. Each word also varies in slant, baseline, spacing and pen lifts. Keep `seed` fixed while comparing media.
+The handwriting style controls letter shapes with either medium. Use `slanted_hb` for more joins and a flowing baseline, `upright_2h` for soft curves, mostly detached letters and tapered pen strokes, or `neat_technical` for wide drafting letters with level crossbars. Common Latin and Ukrainian letters and digits have alternate stroke paths. Repeated letters use different forms when available. Each word also varies in slant, baseline, spacing and pen lifts. Keep `seed` fixed while comparing media.
 
 Ballpoint strokes simulate a shallow groove aligned to the estimated light, a brief dip in ink flow after touchdown, thin upstrokes and pooling at tight turns. Ink builds up at crossings. The renderer uses the photographed paper texture and estimates lens softness and sensor noise from the sheet. These are visual approximations.
 

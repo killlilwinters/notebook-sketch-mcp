@@ -1,5 +1,7 @@
 """Handwriting regression checks on an identity-calibrated sheet."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -57,24 +59,36 @@ def test_default_medium_channels_and_layout(paper):
 
 
 def test_profiles_change_structure_proportion_and_frequency(paper):
-    flowing, block, drafting = (
+    flowing, casual, drafting = (
         SketchEngine(paper, handwriting_style=style, seed=361)
         for style in ("slanted_hb", "upright_2h", "neat_technical")
     )
-    assert block.pen.name == "navy_ballpoint"
+    assert casual.pen.name == "navy_ballpoint"
     assert flowing.pen.name == drafting.pen.name == "blue_ballpoint"
-    assert block.pen.tip_radius > 1.25 * flowing.pen.tip_radius
+    nib = casual.pen.tip_radius * casual.hw.lettering_width
+    assert nib == pytest.approx(flowing.pen.tip_radius, rel=.08)
     assert SketchEngine(paper, "red_ballpoint", "upright_2h").pen.name == "red_ballpoint"
 
     # Rotation or shear cannot change a path's stroke and control-point counts.
     def topology(engine, char):
         return tuple(tuple(map(len, path)) for path in engine.glyphs[char][1])
 
-    for char in "тпвгQRM2oa":
-        assert topology(flowing, char) != topology(block, char), char
+    for char in "тпвгQR2a":
+        assert topology(flowing, char) != topology(casual, char), char
+    # Even where two outlines use the same number of cubic segments, a
+    # shear, rotation or affine stretch cannot map their control points.
+    for char in "Mo":
+        def points(engine):
+            return np.concatenate(engine.glyphs[char][1][0]).reshape(-1, 2)
+
+        src, dst = points(flowing), points(casual)
+        design = np.column_stack((src, np.ones(len(src))))
+        transform = np.linalg.lstsq(design, dst, rcond=None)[0]
+        assert np.max(np.abs(design @ transform - dst)) > .04
+
     assert topology(drafting, "A") != topology(flowing, "A")
     sample = "Q2 (R2)  AB  01234"
-    assert block.measure_text(sample) < .85 * flowing.measure_text(sample)
+    assert .90 < casual.measure_text(sample) / flowing.measure_text(sample) < .98
     assert drafting.measure_text(sample) > flowing.measure_text(sample)
 
     def frequency(engine, char, target):
@@ -87,4 +101,22 @@ def test_profiles_change_structure_proportion_and_frequency(paper):
     for char in "тпQR2":
         shape = flowing.glyphs[char]
         assert frequency(flowing, char, shape) > .7
-        assert frequency(block, char, shape) < .25
+        assert frequency(casual, char, shape) < .25
+
+def test_casual_curves_and_lift_pressure(paper):
+    eng = SketchEngine(paper, handwriting_style="upright_2h")
+    for ch in "()1IlQ0OовптнГ":
+        for path in eng.glyphs[ch][1]:
+            assert any(len(cmd) > 2 for cmd in path[1:]), ch
+
+    # Keep the same nib, paper, path and random deposition. A pen lift
+    # should remove ink at the ends without fading the whole downstroke.
+    control = SketchEngine(paper, handwriting_style=replace(eng.hw, lift_taper=0))
+    for writer in (eng, control):
+        writer.pen_stroke([(2, 1), (2, 3)], semantic="text",
+                          pool_start=False, pool_end=False, allow_skips=False)
+    ink = eng.pen_layer.sum(axis=1)
+    plain = control.pen_layer.sum(axis=1)
+    assert ink[55:60].sum() < .8 * plain[55:60].sum()
+    assert ink[164:170].sum() < .8 * plain[164:170].sum()
+    assert ink[85:130].sum() == pytest.approx(plain[85:130].sum(), rel=.01)

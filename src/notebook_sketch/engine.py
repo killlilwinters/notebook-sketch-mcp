@@ -190,8 +190,17 @@ class SketchEngine:
             1.40,
         )
         mech_press *= 1 + self.hw.downstroke * down + .24 * turn
+        taper = None
         if semantic == "text":
+            width *= self.hw.lettering_width
             mech_press *= 1 - .28 * np.exp(-d_end / (4.0 * self.px_scale))
+            if self.hw.lift_taper:
+                # Short ticks and dots need a full contact patch in the middle.
+                # Limit taper length by the available travel on each side.
+                reach = min(7 * self.px_scale, d_start[-1] * .18)
+                lift = .72 * np.exp(-d_start / reach) + np.exp(-d_end / reach)
+                taper = self.hw.lift_taper * np.clip(lift + .26 * np.maximum(-down, 0), 0, 1)
+                mech_press *= 1 - taper
         # Mechanical paper indentation groove
         self._deposit(q, 0.76 * self.px_scale * width * mech_press, 1.65 * self.px_scale, self.groove_layer)
 
@@ -231,6 +240,8 @@ class SketchEngine:
             * (1.0 + self._noise1(n, 95 * self.px_scale) * 0.08)
             * np.sqrt(np.clip(mech_press / max(force, 0.1), 0.75, 1.35))
         )
+        if taper is not None:
+            rad_arr *= 1 - .65 * taper
         rail_strength = rng.uniform(0.10, 0.28)
         sem_layer = self.geom_mask if semantic == "geom" else self.text_mask
 

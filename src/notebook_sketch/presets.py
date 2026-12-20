@@ -51,6 +51,8 @@ class HandwritingPreset:
     sketch_pressure: float = 1.0
     arrow_scale: float = 1.0
     arrow_spread_deg: float = 0.0
+    lettering_width: float = 1.0
+    lift_taper: float = 0.0
 
 
 PEN_PRESETS: dict[str, PenPreset] = {
@@ -157,24 +159,26 @@ HANDWRITING_PRESETS: dict[str, HandwritingPreset] = {
     ),
     "upright_2h": HandwritingPreset(
         name="upright_2h",
-        description="Narrow, detached block printing with angular shoulders. Uses 2H for pencil strokes.",
+        description="Casual detached printing with curved stems and a light forward lean. Uses 2H for pencil strokes.",
         glyph_variant="upright",
-        slant_range=(-0.052, 0.035),
-        spacing=0.122,
+        slant_range=(0.033, 0.083),
+        spacing=0.152,
         pencil_preset="2h_graphite",
-        baseline_wave=0.056,
-        preferred_form=0.87,
+        baseline_wave=0.073,
+        preferred_form=0.78,
         pen_preset="navy_ballpoint",
-        aspect=0.825,
-        lowercase_scale=0.90,
+        aspect=0.995,
+        lowercase_scale=0.935,
         gap_jitter=0.40,
-        downstroke=0.27,
+        downstroke=0.245,
+        lettering_width=0.755,
+        lift_taper=0.62,
         circle_roughness=1.32,
         sketch_pressure=1.23,
         arrow_scale=0.84,
         arrow_spread_deg=-4.0,
         jitter_scale=1.08,
-        stroke_force=1.26,
+        stroke_force=1.12,
     ),
     "neat_technical": HandwritingPreset(
         name="neat_technical",

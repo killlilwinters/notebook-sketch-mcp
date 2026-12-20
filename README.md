@@ -40,7 +40,7 @@ Rendered in pure graphite pencil (`geometry_medium="pencil"`, `text_medium="penc
 | CLI `--style` | Lettering | Graph shapes | Default ink |
 | --- | --- | --- | --- |
 | `slanted_hb` | Round loops, occasional joins, 12–16° right slant | Tilted ovals and open arrowheads | Fine blue |
-| `upright_2h` | Narrow block print, separate strokes, near-vertical stems | Heavier circles and short arrowheads | Broader navy |
+| `upright_2h` | Rounded, mostly detached letters with a slight forward lean | Heavier circles and short arrowheads | Fine navy with tapered ends |
 | `neat_technical` | Wide letters, level crossbars, steady baseline, 5° slant | More regular circles | Fine blue |
 
 Use `--pen-color` to override the ink while keeping the same handwriting. Explicit text widths (`fit`) stretch or compress lettering to the requested width. Omit them when comparing natural proportions.
